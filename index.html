@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A&P pH Diagnostic Terminal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --acid: #ff2e63; --neutral: #08ffc8; --base: #00d2ff;
+            --bg: #030308; --panel: rgba(16, 18, 27, 0.95);
+            --gold: #f1c40f; --text: #e0e6ed;
+        }
+
+        html, body { 
+            margin: 0; padding: 0; width: 100%; height: 100%; 
+            overflow: hidden; background: var(--bg);
+            display: flex; justify-content: center; align-items: center;
+            color: var(--text); font-family: 'Rajdhani', sans-serif;
+        }
+
+        #game-container { 
+            position: relative; width: 95vw; max-width: 900px; 
+            height: 90vh; max-height: 700px;
+            background: var(--panel); border-radius: 20px; 
+            border: 1px solid rgba(8, 255, 200, 0.2);
+            box-shadow: 0 0 50px rgba(0,0,0,0.9);
+            display: flex; flex-direction: column; box-sizing: border-box;
+            backdrop-filter: blur(15px); z-index: 10;
+        }
+
+        h1, h2, h3 { font-family: 'Orbitron', sans-serif; text-transform: uppercase; letter-spacing: 4px; margin: 0; color: var(--neutral); }
+
+        .overlay-screen {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg); z-index: 100; border-radius: 20px;
+            display: flex; flex-direction: column; padding: 30px; box-sizing: border-box;
+            border: 2px solid var(--neutral); text-align: center;
+        }
+
+        .def-scroll-area {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 12px; 
+            margin: 20px 0; overflow-y: auto; padding-right: 10px;
+            flex-grow: 1; text-align: left;
+        }
+
+        .briefing-item { 
+            background: rgba(255, 255, 255, 0.03); padding: 12px; border-radius: 4px; 
+            border-left: 2px solid var(--neutral); font-size: 0.8rem; line-height: 1.3;
+        }
+        .briefing-item b { color: var(--gold); font-family: 'Orbitron'; font-size: 0.65rem; display: block; margin-bottom: 3px; }
+
+        .start-btn { 
+            background: transparent; color: var(--neutral); border: 2px solid var(--neutral);
+            padding: 18px; font-family: 'Orbitron'; font-size: 1.2rem; font-weight: 800; 
+            cursor: pointer; transition: 0.4s; margin-top: 10px;
+        }
+        .start-btn:hover { background: var(--neutral); color: #000; box-shadow: 0 0 20px var(--neutral); }
+
+        .arcade-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        
+        .opt-btn { 
+            background: rgba(255, 255, 255, 0.05); padding: 12px; border-radius: 4px; 
+            cursor: pointer; border: 1px solid rgba(0, 210, 255, 0.3); 
+            font-size: 0.95rem; font-family: 'Rajdhani'; font-weight: 700;
+            color: #fff; transition: 0.2s; text-transform: uppercase;
+        }
+        .opt-btn:hover:not(.disabled) { border-color: var(--neutral); background: rgba(8, 255, 200, 0.1); }
+        .opt-btn.wrong { background: var(--acid) !important; border-color: #fff !important; animation: shake 0.3s; }
+        .opt-btn.selected { background: var(--gold); color: #000; border-color: #fff; }
+        .opt-btn.disabled { opacity: 0.2; pointer-events: none; border-color: gray; }
+
+        #feedback-box {
+            margin-top: 10px; padding: 15px; border-radius: 8px;
+            background: rgba(255, 46, 99, 0.1); border: 1px solid var(--acid);
+            color: var(--acid); font-weight: bold; min-height: 70px; opacity: 0; transition: 0.3s;
+            display: flex; align-items: center; justify-content: center; font-size: 0.95rem; text-align: center;
+        }
+
+        #progress-bar { width: 100%; height: 4px; background: rgba(255,255,255,0.1); margin: 10px 0; position: relative; }
+        #progress-fill { position: absolute; height: 100%; background: var(--neutral); width: 0%; transition: 0.5s; }
+
+ /* Certificate Styles */
+        #cert-box {
+            border: 4px double var(--gold); padding: 40px; margin: 20px auto;
+            max-width: 600px; background: rgba(241, 196, 15, 0.05);
+        }
+
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+        .hidden { display: none !important; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--neutral); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="game-container" role="main" aria-label="A and P pH Diagnostic Lab Application">
+    <div id="landing-screen" class="overlay-screen">
+        <h1 style="margin-top: 80px; font-size: 2.2rem;">Diagnostic Terminal</h1>
+        <p style="letter-spacing: 6px; color: var(--base); margin-bottom: 50px;">PH CERTIFICATION PROTOCOL</p>
+        <button class="start-btn" onclick="showScreen('definition-screen')">REVIEW DATA BRIEFING</button>
+        <button class="start-btn" onclick="initAudioAndStart()">BEGIN EVALUATION</button>
+    </div>
+
+    <div id="definition-screen" class="overlay-screen hidden">
+        <h2>Medical Archive: Full Briefing</h2>
+        <div class="def-scroll-area">
+            <div class="briefing-item"><b>Log-Scale (10x)</b> Each 1-unit pH change = 10x H+ change. pH 7 to 5 is a 100x increase in acidity.</div>
+	    <div class="briefing-item"><b>Acid</b> A substance with a pH value less than 7.</div>
+	    <div class="briefing-item"><b>Base</b> A substance with a pH value greater than 7.</div>
+ 	    <div class="briefing-item"><b>pH Buffer</b> An aqueous solution that resists significant changes in pH when small amounts of acid or base are added, or when dilution occurs.</div>
+            <div class="briefing-item"><b>Decimal Rule</b> pH 1 = 0.1g/L, pH 2 = 0.01g/L. The pH number matches the number of decimal places.</div>
+            <div class="briefing-item"><b>Homeostasis</b> Arterial blood must stay 7.35—7.45. Any deviation disrupts protein and enzyme shape.</div>
+            <div class="briefing-item"><b>Acidemia</b> Blood pH &lt; 7.35. Depresses the Central Nervous System (fatigue, coma).</div>
+            <div class="briefing-item"><b>Alkalemia</b> Blood pH &gt; 7.45. Overexcites the Nervous System (spasms, convulsions).</div>
+            <div class="briefing-item"><b>Bicarbonate (HCO3-)</b> A crucial weak base that accepts H+ to prevent blood from becoming too acidic.</div>
+            <div class="briefing-item"><b>Strong Acids</b> Ionize 100% in water (e.g., HCl), creating a massive release of Hydrogen ions.</div>
+            <div class="briefing-item"><b>Electrolytes</b> Chemical compounds (salts/acids/bases) that conduct electricity when dissolved in water.</div>
+            <div class="briefing-item"><b>Proton Donor/Acceptor</b> Acids donate protons (H+); Bases accept/pick up protons.</div>
+            <div class="briefing-item"><b>Solution</b> Transparent mixture; tiny solutes (like salt or sugar) that never settle.</div>
+            <div class="briefing-item"><b>Colloid</b> Translucent/Cloudy; medium particles (like proteins) that stay dispersed (Cytosol).</div>
+            <div class="briefing-item"><b>Suspension</b> Opaque mixture; large particles (like blood cells) that settle out over time.</div>
+            <div class="briefing-item"><b>Neutral Point</b> pH 7.0. The point where Hydrogen ions (H+) and Hydroxyl ions (OH-) are equal.</div>
+            <div class="briefing-item"><b>Inverse Relation</b> Higher H+ concentration = lower pH number. Lower H+ = higher pH number.</div>
+        </div>
+        <button class="start-btn" onclick="showScreen('landing-screen')">RETURN TO TERMINAL</button>
+    </div>
+
+    <div id="success-screen" class="overlay-screen hidden">
+        <h1 style="color: var(--gold); font-size: 3rem;">MISSION SUCCESS</h1>
+        <div id="cert-box">
+            <h2 style="color: #fff; margin-bottom: 10px;">CERTIFICATE OF COMPETENCY</h2>
+            <p style="font-size: 1.2rem; color: var(--base); letter-spacing: 2px;">Subject has demonstrated mastery in</p>
+            <h3 style="color: var(--neutral); font-size: 1.5rem; margin: 20px 0;">PHASE EQUILIBRIUM & CLINICAL PH</h3>
+            <p style="font-style: italic; color: rgba(255,255,255,0.6);">A&P DIAGNOSTIC PROTOCOL COMPLETE</p>
+        </div>
+        <button class="start-btn" style="width: 300px; margin: 20px auto;" onclick="location.reload()">RETURN TO TERMINAL</button>
+    </div>
+
+    <div class="header" style="padding: 15px;">
+        <h3 id="q-counter" style="font-size: 0.8rem; text-align: center;">PHASE: DIAGNOSTIC</h3>
+        <div id="progress-bar"><div id="progress-fill"></div></div>
+    </div>
+
+    <div id="arcade-phase" class="hidden" style="padding: 30px; text-align: center; flex-grow: 1;">
+        <h3 id="arcade-q" style="min-height: 80px; color: var(--neutral); font-size: 1.3rem;">...</h3>
+        <div id="arcade-opts" class="arcade-grid"></div>
+        <div id="feedback-box" aria-live="assertive">...</div>
+    </div>
+
+    <div id="matching-phase" class="hidden" style="display: flex; flex-direction: column; padding: 25px; flex-grow: 1; overflow: hidden;">
+        <div style="text-align: center; margin-bottom: 15px; border-bottom: 1px solid var(--neutral); padding-bottom: 10px;">
+            <p style="color: var(--gold); font-weight: bold; margin: 0; letter-spacing: 2px;">SELECT TERM ON LEFT, THEN MATCHING DEFINITION ON RIGHT.</p>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 15px; overflow-y: auto;">
+            <div class="column" id="terms-col" style="display:flex; flex-direction:column; gap:8px;"></div>
+            <div class="column" id="defs-col" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+    </div>
+
+    <div id="sorting-phase" class="hidden" style="padding: 30px; text-align: center; flex-grow: 1;">
+        <h2 id="sort-item" style="font-size: 3rem; color: var(--gold); margin-bottom: 10px;">...</h2>
+        <p style="margin-bottom: 20px; color: var(--base);">IDENTIFY MIXTURE CATEGORY</p>
+        <div class="arcade-grid">
+            <button class="opt-btn" onclick="checkSort('Solution')">Solution</button>
+            <button class="opt-btn" onclick="checkSort('Colloid')">Colloid</button>
+            <button class="opt-btn" onclick="checkSort('Suspension')">Suspension</button>
+        </div>
+        <div id="sort-feedback" style="margin-top:20px; color:var(--acid); font-weight:bold; min-height: 80px;"></div>
+    </div>
+</div>
+
+<script>
+    let audioCtx, arcadeIdx = 0, matchesFound = 0, sortIdx = 0;
+    
+    // EXPLANATION DATA FOR INCORRECT ANSWERS
+    const termGlossary = {
+        "PH 1": "pH 1 is strongly acidic (0.1 g/L concentration).",
+        "PH 2": "pH 2 has 0.01 g/L H+ ions.",
+        "PH 14": "pH 14 is the strongest base, not an acid.",
+        "ACIDOSIS": "Acidosis (pH < 7.35) means H+ is high, so the pH number is low.",
+        "ALKALOSIS": "Alkalosis (pH > 7.45) means the blood is too basic.",
+        "HOMEOSTASIS": "Homeostasis (7.35-7.45) is the normal range, not a high or low diagnosis.",
+        "NEUTRALITY": "pH 7.0 is chemically neutral, but fatal for human blood.",
+        "2 TIMES": "The pH scale is logarithmic (base 10), not linear.",
+        "20 TIMES": "Powers of 10! A 2-unit change is 10 x 10 = 100x difference.",
+        "200 TIMES": "10 to the power of 2 is exactly 100, not 200.",
+        "SUSPENSION": "Suspensions have large particles that settle out (like Blood Cells).",
+        "COLLOID": "Colloids (like Cytosol) have medium particles that don't settle.",
+        "SOLUTION": "Solutions have tiny, invisible solutes (like Salt Water).",
+        "ELECTROLYTE": "Electrolytes conduct electricity but don't define the mixture type.",
+        "ACCEPTOR": "Bases are acceptors; Acids are proton DONORS.",
+        "DEPRESSION": "Acidosis depresses the CNS. Alkalosis over-excites it.",
+        "EXCITATION": "Alkalemia (high pH) leads to CNS excitation and spasms.",
+        "HCL": "HCl is a strong acid, it would lower pH, not buffer it.",
+        "NAOH": "NaOH is a strong base and would cause fatal alkalosis.",
+        "PURE WATER": "Water has no buffering capacity to stabilize blood pH.",
+        "DECREASED 10X": "Moving from 9 to 8 is more acidic; H+ increased 10x.",
+        "7.0": "pH 7.0 is Acidosis (too low) for arterial blood.",
+        "7.25": "pH 7.25 is clinically low (Acidosis).",
+        "7.55": "pH 7.55 is clinically high (Alkalosis).",
+        "OXIDATION": "Oxidation is the loss of electrons, not a type of mixture."
+    };
+
+    const arcadeQuestions = [
+        { q: "A solution has 0.001 g/L of H+ ions. What is the pH?", a: ["pH 1", "pH 2", "pH 3", "pH 14"], c: 2 },
+        { q: "Diagnosis for blood pH of 7.52?", a: ["Acidosis", "Alkalosis", "Homeostasis", "Neutrality"], c: 1 },
+        { q: "How many times more acidic is pH 5 than pH 7?", a: ["2 times", "20 times", "100 times", "200 times"], c: 2 },
+        { q: "Cytosol is a ____ because proteins stay dispersed and never settle.", a: ["Suspension", "Colloid", "Solution", "Electrolyte"], c: 1 },
+        { q: "By definition, an Acid acts as a proton ____:", a: ["Donor", "Acceptor", "Inhibitor", "Buffer"], c: 0 },
+        { q: "Effect of Alkalemia on the Central Nervous System?", a: ["Depression", "Coma", "Excitation", "No Change"], c: 2 },
+        { q: "Which chemical acts as a vital weak base buffer in human blood?", a: ["HCl", "Bicarbonate", "NaOH", "Pure Water"], c: 1 },
+        { q: "pH shift from 9 to 8 indicates H+ concentration has:", a: ["Decreased 10x", "Increased 10x", "Stayed Neutral", "Decreased 2x"], c: 1 },
+        { q: "Which pH value is homeostatic for arterial blood?", a: ["7.0", "7.25", "7.41", "7.55"], c: 2 },
+        { q: "Blood cells settle in a tube because whole blood is a ____.", a: ["Solution", "Colloid", "Suspension", "Oxidation"], c: 2 }
+    ];
+
+    const matchBank = [
+        { t: "1000x Change", d: "Gap between pH 7 and pH 4" },
+        { t: "0.01 g/L", d: "Concentration of pH 2" },
+        { t: "Proton Donor", d: "Chemical property of Acids" },
+        { t: "Proton Acceptor", d: "Chemical property of Bases" },
+        { t: "CNS Depression", d: "Effect of Acidosis (pH < 7.35)" },
+        { t: "Bicarbonate", d: "Primary blood buffer base" },
+        { t: "Electrolyte", d: "Chemical that ionizes in water" },
+        { t: "Strong Acid", d: "HCl (ionizes 100%)" }
+    ];
+
+    const sortItems = [
+        { name: "Lemonade", type: "Solution", e: "Lemonade is a SOLUTION: the solutes are tiny and never settle." },
+        { name: "Whole Blood", type: "Suspension", e: "Blood is a SUSPENSION: cells are large and settle without mixing." },
+        { name: "Milk", type: "Colloid", e: "Milk is a COLLOID: particles are medium-sized and stay dispersed." },
+        { name: "Salt Water", type: "Solution", e: "Saline is a SOLUTION: salt is fully dissolved at the molecular level." },
+        { name: "Cytosol", type: "Colloid", e: "Cytosol is a COLLOID: cell proteins stay dispersed indefinitely." }
+    ];
+
+    function showScreen(s) { document.querySelectorAll('.overlay-screen').forEach(x=>x.classList.add('hidden')); document.getElementById(s).classList.remove('hidden'); }
+
+ function playSuccessTone() {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime); 
+        osc.frequency.exponentialRampToValueAtTime(1320, audioCtx.currentTime + 0.1);
+        g.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+    }
+
+
+    function playErrorTone() {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(110, audioCtx.currentTime);
+        g.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        g.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+    }
+
+    async function initAudioAndStart() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+        }
+        document.getElementById('landing-screen').classList.add('hidden');
+        document.getElementById('arcade-phase').classList.remove('hidden');
+        loadArcade();
+    }
+
+
+   function loadArcade() {
+        if(arcadeIdx >= arcadeQuestions.length) { startMatching(); return; }
+        const q = arcadeQuestions[arcadeIdx];
+        document.getElementById('q-counter').innerText = `DIAGNOSTIC: ${arcadeIdx+1}/10`;
+        document.getElementById('progress-fill').style.width = `${(arcadeIdx/23)*100}%`;
+        document.getElementById('arcade-q').innerText = q.q;
+        document.getElementById('feedback-box').style.opacity = "0";
+        const grid = document.getElementById('arcade-opts');
+        grid.innerHTML = "";
+        q.a.forEach((opt, idx) => {
+            const b = document.createElement('button'); b.className = 'opt-btn'; b.innerText = opt;
+            b.onclick = () => {
+                if(idx === q.c) { 
+                    playSuccessTone();
+                    arcadeIdx++; loadArcade(); 
+                } else { 
+                    playErrorTone();
+                    b.classList.add('wrong'); 
+                    const msg = termGlossary[opt.toUpperCase()] || "Incorrect interpretation.";
+                    document.getElementById('feedback-box').innerText = `ERROR: ${msg}`; 
+                    document.getElementById('feedback-box').style.opacity="1"; 
+                }
+            };
+            grid.appendChild(b);
+        });
+    }
+
+    function startMatching() {
+        document.getElementById('arcade-phase').classList.add('hidden');
+        document.getElementById('matching-phase').classList.remove('hidden');
+        document.getElementById('q-counter').innerText = "PHASE: MATCHING";
+        const selectedMatchTerms = [...matchBank].sort(() => 0.5 - Math.random()).slice(0, 8);
+        const tCol = document.getElementById('terms-col');
+        const dCol = document.getElementById('defs-col');
+        tCol.innerHTML = ""; dCol.innerHTML = "";
+        [...selectedMatchTerms].sort(() => 0.5 - Math.random()).forEach(i => {
+            const b = document.createElement('button'); b.className='opt-btn'; b.innerText=i.t;
+            b.onclick=()=>{ document.querySelectorAll('#terms-col .opt-btn').forEach(x=>x.classList.remove('selected')); b.classList.add('selected'); window.selT=i.t; };
+            tCol.appendChild(b);
+        });
+        [...selectedMatchTerms].sort(() => 0.5 - Math.random()).forEach(i => {
+            const b = document.createElement('button'); b.className='opt-btn'; b.innerText=i.d;
+           b.onclick=()=>{
+                if(window.selT && selectedMatchTerms.find(x=>x.t===window.selT).d === i.d) {
+                    playSuccessTone();
+                    b.classList.add('disabled'); document.querySelector('#terms-col .selected').classList.add('disabled');
+                    window.selT = null; matchesFound++; if(matchesFound === selectedMatchTerms.length) startSorting();
+                } else if (window.selT) {
+                    playErrorTone();
+                }
+            };
+            dCol.appendChild(b);
+        });
+    }
+
+    function startSorting() {
+        document.getElementById('matching-phase').classList.add('hidden');
+        document.getElementById('sorting-phase').classList.remove('hidden');
+        document.getElementById('q-counter').innerText = "PHASE: MOLECULAR SORTING";
+        loadSort();
+    }
+
+    function loadSort() {
+        if(sortIdx >= sortItems.length) { showScreen('success-screen'); return; }
+        document.getElementById('sort-item').innerText = sortItems[sortIdx].name;
+        document.getElementById('sort-feedback').innerText = "";
+    }
+
+    function checkSort(type) {
+        if(type === sortItems[sortIdx].type) { 
+            playSuccessTone();
+            sortIdx++; loadSort(); 
+        } else { 
+            playErrorTone();
+            document.getElementById('sort-feedback').innerText = sortItems[sortIdx].e; 
+        }
+    }
+</script>
+</body>
+</html>
